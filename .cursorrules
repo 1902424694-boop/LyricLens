@@ -1,0 +1,21 @@
+# LyricLens — Cursor AI Coding Rules
+
+You are working on **LyricLens**, a lightweight open-source lyrics analysis mini-tool built with FastAPI + vanilla HTML/Tailwind/Chart.js and paired with any OpenAI-compatible LLM endpoint.
+
+## Architecture & File Map
+- `app.py` — FastAPI server, Pydantic response validation schemas, OpenAI-compatible client wrapper, and built-in deterministic demo/mock analyzer.
+- `prompts.py` — System and user prompt builders enforcing strict JSON output matching `LyricAnalysisResult`.
+- `static/index.html` — Single-page studio frontend (dark/light theme, sample loader, API config drawer, translation / emotion / rhyme / inspiration tabs).
+- `.env.example` — Template for `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`.
+
+## Core Engineering Rules
+1. **Zero Hardcoded Secrets**: Never commit, hardcode, or log API keys. Frontend custom API keys live strictly in browser memory (never written to `localStorage` or disk by default).
+2. **Strict Schema Parity**: Any change to the analysis JSON structure MUST be updated simultaneously in:
+   - `prompts.py` (JSON schema instructions)
+   - `app.py` (Pydantic models + `build_demo_analysis`)
+   - `static/index.html` (rendering functions + built-in demo payloads)
+3. **Graceful Demo Fallback**: When no API key is configured (or the user toggles Demo Mode), `/api/analyze` must return valid, realistic data matching the exact Pydantic schema without throwing 500 errors.
+4. **OpenAI-Compatible First**: Use the official `openai` Python SDK with configurable `base_url` and `model`. Avoid vendor-specific extensions that break DeepSeek, Gemini OpenAI-compat, Qwen, or Ollama.
+5. **Frontend Simplicity**: Keep `static/index.html` dependency-light and build-step free (no npm/Webpack/Vite required unless explicitly requested). Escape all user- or LLM-provided strings before inserting into HTML (`escapeHtml`).
+6. **Bilingual & Multi-Script Quality**: Preserve line breaks and CJK/Korean/Japanese characters cleanly (`utf-8` everywhere, proper font fallbacks).
+7. **Minimal Diffs & Verification**: After editing Python files, verify syntax with `python3 -m py_compile app.py prompts.py` and smoke-test `/api/health` and `/api/analyze` in demo mode.
