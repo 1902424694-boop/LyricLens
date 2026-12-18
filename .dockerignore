@@ -1,0 +1,17 @@
+# Allow only runtime inputs into the build context.
+**
+!Dockerfile
+!requirements.txt
+!app.py
+!prompts.py
+!provider.py
+!static/
+static/*
+!static/index.html
+!static/assets/
+static/assets/*
+!static/assets/chart.umd.js
+!static/assets/favicon.svg
+!static/assets/studio.css
+!static/assets/samples.js
+!static/assets/LICENSES.txt

@@ -1,0 +1,58 @@
+name: Checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Validate Compose and build the image
+        run: |
+          docker compose config --quiet
+          docker compose build
+      - name: Start the container, check health and test the Studio
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 90
+          docker compose ps
+          docker compose exec -T lyriclens python -c 'import os; assert os.getuid() != 0 and not os.path.exists("/app/.env")'
+          python3 tests/smoke_docker.py
+      - name: Export a loadable Linux image
+        if: github.event_name == 'push'
+        run: docker save lyriclens:local | gzip -1 > lyriclens-linux-amd64.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push'
+        with:
+          name: lyriclens-linux-amd64
+          path: lyriclens-linux-amd64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop the test stack
+        if: always()
+        run: docker compose down

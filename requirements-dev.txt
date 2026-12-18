@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8,<10
+# Current Starlette TestClient uses HTTPX2. OpenAI 2.x uses HTTPX.
+httpx2>=2,<3
