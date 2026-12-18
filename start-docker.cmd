@@ -6,8 +6,10 @@ if errorlevel 1 (
     echo Docker Compose is missing. Install Docker Desktop, then open it and try again.
     goto failed
 )
-docker.exe info --format "{{.OSType}}" 2>nul | findstr.exe /i /x "linux" >nul
-if errorlevel 1 (
+rem Docker can end its output with LF only, which findstr /x misses on Windows.
+set "dockerEngine="
+for /f "delims=" %%E in ('docker.exe info --format "{{.OSType}}" 2^>nul') do set "dockerEngine=%%E"
+if /i not "%dockerEngine%"=="linux" (
     echo Open Docker Desktop and wait for the Linux engine to start, then try again.
     goto failed
 )
