@@ -44,7 +44,7 @@ DEFAULT_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 app = FastAPI(
     title="LyricLens API",
     description="Open-source lyrics translator, emotion mapper, rhyme analyzer, and songwriting muse.",
-    version="1.0.0",
+    version="1.0.1",
 )
 
 # The Studio and API share one origin. No wildcard CORS or cross-site writes.
