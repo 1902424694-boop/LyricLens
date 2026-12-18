@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LyricLens — 开源歌词解析工具</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/studio.css" />
+  <script src="assets/chart.umd.js"></script>
+  <script src="assets/samples.js"></script>
+  <style>
+    html, body {
+      min-height: 100%;
+      scroll-behavior: smooth;
+    }
+    .studio-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    .studio-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .glass-header {
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .tab-btn[data-active="true"] {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(244, 63, 94, 0.12));
+      border-color: rgba(99, 102, 241, 0.55);
+    }
+    .fade-in {
+      animation: fadeIn 0.28s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-studio-bg dark:text-slate-100 transition-colors duration-200 font-sans antialiased">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 glass-header bg-white/85 dark:bg-studio-bg/85 border-b border-slate-200 dark:border-studio-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-rose-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">LyricLens</h1>
+            <span id="modeBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              Demo 模式
+            </span>
+          </div>
+          <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">OpenAI 兼容 · 歌词翻译 / 情绪曲线 / 押韵拆解 / 创作灵感</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="themeToggleBtn" type="button" title="切换暗色/亮色主题" class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card hover:bg-slate-100 dark:hover:bg-studio-elevated transition-colors">
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+        <button id="openSettingsBtn" type="button" class="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card hover:bg-slate-100 dark:hover:bg-studio-elevated text-sm font-medium transition-colors">
+          <svg class="w-4 h-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>API 设置</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Panel: Input Studio -->
+      <section class="lg:col-span-5 xl:col-span-4 rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-studio-border flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold">歌词输入台</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">支持 [Verse] / [Chorus] / [Bridge] 段落标记</p>
+          </div>
+          <button id="clearLyricsBtn" type="button" class="text-xs text-slate-500 hover:text-rose-500 dark:text-slate-400 dark:hover:text-rose-400 transition-colors">清空</button>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-4">
+          <!-- Sample Loaders -->
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">载入示例歌词</label>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-sample="neon" class="sample-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 transition-colors">
+                Neon Rain (EN)
+              </button>
+              <button type="button" data-sample="station" class="sample-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-studio-border bg-slate-100 dark:bg-studio-elevated hover:border-indigo-400 transition-colors">
+                晚风车站 (ZH)
+              </button>
+              <button type="button" data-sample="seoul" class="sample-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-studio-border bg-slate-100 dark:bg-studio-elevated hover:border-indigo-400 transition-colors">
+                Midnight Seoul (KO/EN)
+              </button>
+            </div>
+          </div>
+
+          <!-- Title & Target Language -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="songTitleInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">歌名（可选）</label>
+              <input id="songTitleInput" type="text" placeholder="自动识别或手动填写" class="w-full h-9 px-3 rounded-lg text-sm border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+            </div>
+            <div>
+              <label for="targetLangSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">目标语言</label>
+              <select id="targetLangSelect" class="w-full h-9 px-3 rounded-lg text-sm border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                <option value="Chinese">中文 (Chinese)</option>
+                <option value="English">English</option>
+                <option value="Japanese">日本語 (Japanese)</option>
+                <option value="Korean">한국어 (Korean)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Lyrics Textarea -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="lyricsInput" class="text-xs font-medium text-slate-600 dark:text-slate-300">歌词正文</label>
+              <span id="lineCountBadge" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">0 lines</span>
+            </div>
+            <textarea id="lyricsInput" rows="12" placeholder="[Verse 1]&#10;Paste your lyrics here..." class="studio-scroll w-full p-3.5 rounded-xl text-sm leading-relaxed font-mono border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg focus:outline-none focus:ring-2 focus:ring-indigo-500/50 resize-y"></textarea>
+          </div>
+
+          <!-- Action Button -->
+          <button id="analyzeBtn" type="button" class="w-full h-11 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-indigo-600 via-violet-600 to-rose-500 hover:brightness-110 active:scale-[0.99] shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition-all">
+            <svg id="analyzeIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path>
+            </svg>
+            <svg id="analyzeSpinner" class="w-4 h-4 animate-spin hidden" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+              <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+            </svg>
+            <span id="analyzeBtnText">开始解析歌词</span>
+          </button>
+
+          <p id="statusHint" class="text-xs text-slate-500 dark:text-slate-400 text-center">
+            当前使用内置 Demo 引擎；点击右上角「API 设置」可切换实时模型。
+          </p>
+        </div>
+      </section>
+
+      <!-- Right Panel: Analysis Workspace -->
+      <section class="lg:col-span-7 xl:col-span-8 space-y-4">
+
+        <!-- Summary Header Card -->
+        <div id="summaryCard" class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="resultTitle" class="text-xl font-bold tracking-tight">Neon Rain on Line 4</h2>
+                <span id="langPairBadge" class="px-2 py-0.5 rounded-md text-xs font-medium bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">English → Chinese</span>
+              </div>
+              <p id="resultSummary" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+            </div>
+            <button id="exportJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-elevated hover:border-indigo-400 transition-colors shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+              </svg>
+              复制 JSON
+            </button>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 dark:border-studio-border flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span id="metaModelPill" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-studio-elevated font-mono">model: demo-mock-engine</span>
+            <span id="metaMoodPill" class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-300"></span>
+            <span id="metaRhymePill" class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"></span>
+          </div>
+        </div>
+
+        <!-- Tabs Navigation -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist">
+          <button type="button" role="tab" data-tab="translation" data-active="true" class="tab-btn px-3 py-2.5 rounded-xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card text-sm font-medium flex items-center justify-center gap-2 transition-all">
+            <span>逐句翻译</span>
+          </button>
+          <button type="button" role="tab" data-tab="emotion" data-active="false" class="tab-btn px-3 py-2.5 rounded-xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card text-sm font-medium flex items-center justify-center gap-2 transition-all">
+            <span>情绪与意象</span>
+          </button>
+          <button type="button" role="tab" data-tab="rhyme" data-active="false" class="tab-btn px-3 py-2.5 rounded-xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card text-sm font-medium flex items-center justify-center gap-2 transition-all">
+            <span>押韵与结构</span>
+          </button>
+          <button type="button" role="tab" data-tab="inspiration" data-active="false" class="tab-btn px-3 py-2.5 rounded-xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card text-sm font-medium flex items-center justify-center gap-2 transition-all">
+            <span>创作灵感</span>
+          </button>
+        </div>
+
+        <!-- Tab Content Container -->
+        <div id="tabPanels" class="space-y-4">
+
+          <!-- 1. Translation Panel -->
+          <div id="panel-translation" class="tab-panel fade-in rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p id="translationNote" class="text-xs text-slate-500 dark:text-slate-400"></p>
+              <button id="copyTranslationBtn" type="button" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">复制双语歌词</button>
+            </div>
+            <div id="translationLines" class="space-y-2.5"></div>
+          </div>
+
+          <!-- 2. Emotion Panel -->
+          <div id="panel-emotion" class="tab-panel hidden fade-in space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+                <h3 class="text-sm font-semibold">情绪弧线与主题</h3>
+                <p id="emotionArcText" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+                <div class="pt-2 space-y-2">
+                  <div class="text-xs font-medium text-slate-500 dark:text-slate-400">核心意象</div>
+                  <div id="imageryTags" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div class="pt-1 space-y-2">
+                  <div class="text-xs font-medium text-slate-500 dark:text-slate-400">主题关键词</div>
+                  <div id="themeTags" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+
+              <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+                <h3 class="text-sm font-semibold">视觉情绪色板（点击复制色值）</h3>
+                <div id="colorPaletteGrid" class="grid grid-cols-2 gap-2.5"></div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm font-semibold">段落情绪曲线</h3>
+                <span class="text-xs text-slate-500 dark:text-slate-400">强度 Intensity (0–100) · 效价 Valence (-100~+100)</span>
+              </div>
+              <div class="relative h-64">
+                <canvas id="emotionChart"></canvas>
+              </div>
+            </div>
+
+            <div id="emotionSectionCards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- 3. Rhyme & Structure Panel -->
+          <div id="panel-rhyme" class="tab-panel hidden fade-in space-y-4">
+            <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-semibold">曲式结构与韵脚图谱</h3>
+                  <p id="formSummaryText" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+                </div>
+                <span id="rhymePatternBadge" class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"></span>
+              </div>
+              <p id="cadenceNotesText" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+              <div id="rhymeLegendRow" class="flex flex-wrap gap-2 pt-1"></div>
+            </div>
+
+            <div id="rhymeSectionsList" class="space-y-3"></div>
+          </div>
+
+          <!-- 4. Inspiration Panel -->
+          <div id="panel-inspiration" class="tab-panel hidden fade-in space-y-4">
+            <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+              <h3 class="text-sm font-semibold">推荐和弦走向与氛围</h3>
+              <div id="chordList" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+              <h3 class="text-sm font-semibold">备选改写句（Rewrites）</h3>
+              <div id="rewriteList" class="space-y-3"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+                <h3 class="text-sm font-semibold">相似主题灵感</h3>
+                <div id="similarThemesList" class="space-y-2.5"></div>
+              </div>
+              <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+                <h3 class="text-sm font-semibold">续写与制作提示</h3>
+                <ul id="creativePromptsList" class="space-y-2 text-sm text-slate-600 dark:text-slate-300 list-disc pl-5"></ul>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- API Config Slide-Over Drawer -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-40 bg-black/50 hidden opacity-0 transition-opacity duration-200"></div>
+  <aside id="settingsDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white dark:bg-studio-card border-l border-slate-200 dark:border-studio-border shadow-2xl translate-x-full transition-transform duration-250 flex flex-col">
+    <div class="p-5 border-b border-slate-200 dark:border-studio-border flex items-center justify-between">
+      <div>
+        <h2 class="text-base font-bold">API 模型配置</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">网页仅在内存中保存密钥，实时解析时会发送给后端</p>
+      </div>
+      <button id="closeSettingsBtn" aria-label="关闭设置" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-studio-elevated">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="p-5 space-y-4 overflow-y-auto studio-scroll flex-1">
+      <!-- Demo Toggle -->
+      <div class="p-3.5 rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-medium">启用 Demo 演示模式</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">无需 API Key 即可体验完整四维分析</div>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input id="demoModeToggle" aria-label="启用 Demo 演示模式" type="checkbox" class="sr-only peer" checked />
+          <div class="w-10 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:bg-indigo-600 transition-colors after:content-[''] after:absolute after:top-1 after:left-1 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+        </label>
+      </div>
+
+      <!-- Quick Provider Presets -->
+      <div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">快速填充兼容端点</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-preset="openai" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-slate-200 dark:border-studio-border hover:border-indigo-400">OpenAI</button>
+          <button type="button" data-preset="deepseek" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-slate-200 dark:border-studio-border hover:border-indigo-400">DeepSeek</button>
+          <button type="button" data-preset="gemini" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-slate-200 dark:border-studio-border hover:border-indigo-400">Gemini Compat</button>
+          <button type="button" data-preset="qwen" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-slate-200 dark:border-studio-border hover:border-indigo-400">Qwen</button>
+          <button type="button" data-preset="ollama" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-slate-200 dark:border-studio-border hover:border-indigo-400">Ollama</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="baseUrlInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Base URL</label>
+        <input id="baseUrlInput" type="url" placeholder="留空使用后端地址" class="w-full h-10 px-3 rounded-lg text-sm font-mono border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+      </div>
+
+      <div>
+        <label for="modelInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Model Name</label>
+        <input id="modelInput" type="text" placeholder="留空使用后端模型" class="w-full h-10 px-3 rounded-lg text-sm font-mono border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+      </div>
+
+      <div>
+        <label for="apiKeyInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">API Key（更换服务时请填写对应密钥）</label>
+        <div class="relative">
+          <input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-..." class="w-full h-10 pl-3 pr-16 rounded-lg text-sm font-mono border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+          <button id="toggleKeyVisBtn" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-indigo-500 px-2 py-1">显示</button>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/20 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        <strong>部署提示：</strong>关闭 Demo 并留空以上三项即可使用后端配置。更换地址须使用自己的密钥和公网 HTTPS 地址。本地 Ollama 请在服务器的 <code class="font-mono">.env</code> 中配置。
+      </div>
+    </div>
+
+    <div class="p-4 border-t border-slate-200 dark:border-studio-border flex items-center justify-between gap-2">
+      <button id="clearApiConfigBtn" type="button" class="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-studio-elevated">清除密钥</button>
+      <button id="saveSettingsBtn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors">应用设置</button>
+    </div>
+  </aside>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xl opacity-0 pointer-events-none transition-all duration-200"></div>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // Styles & provider presets
+    const RHYME_BADGE_CLASSES = {
+      A: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/35",
+      B: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35",
+      C: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35",
+      D: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35",
+      E: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/35",
+      F: "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/35",
+    };
+
+    const PRESETS = {
+      openai: { url: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+      deepseek: { url: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+      gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "gemini-2.5-flash" },
+      qwen: { url: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
+      ollama: { url: "http://localhost:11434/v1", model: "qwen2.5:7b" }
+    };
+
+    // -----------------------------------------------------------------------
+    // In-memory State (API key never written to localStorage/disk)
+    // -----------------------------------------------------------------------
+    const state = {
+      demoMode: true,
+      baseUrl: "",
+      model: "",
+      apiKey: "",
+      activeTab: "translation",
+      currentResult: null,
+      emotionChart: null
+    };
+
+    // -----------------------------------------------------------------------
+    // Helpers
+    // -----------------------------------------------------------------------
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "pointer-events-none");
+      el.classList.add("opacity-100");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.remove("opacity-100");
+        el.classList.add("opacity-0", "pointer-events-none");
+      }, 2200);
+    }
+
+    async function copyText(text, successMsg = "已复制到剪贴板") {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showToast(successMsg);
+      } catch {
+        showToast("复制失败，请手动选中复制");
+      }
+    }
+
+    function normalizedLines(lyrics) {
+      return lyrics.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
+    }
+
+    function lyricLines(lyrics) {
+      return normalizedLines(lyrics).filter(line => !/^\[.*\]$/.test(line));
+    }
+
+    function updateLineCount() {
+      const raw = document.getElementById("lyricsInput").value;
+      const lines = lyricLines(raw).length;
+      document.getElementById("lineCountBadge").textContent = `${lines} lines`;
+    }
+
+    function updateModeUI(usingDemo = state.demoMode) {
+      const badge = document.getElementById("modeBadge");
+      const hint = document.getElementById("statusHint");
+      if (usingDemo) {
+        badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Demo 模式`;
+        hint.textContent = "当前使用内置 Demo 引擎；点击右上角「API 设置」可切换实时模型。";
+      } else {
+        badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live · ${escapeHtml(state.model || "后端默认")}`;
+        hint.textContent = `实时模式（${state.model || "后端默认模型"}）。请仅使用可信的服务地址。`;
+      }
+    }
+
+    function buildClientDemoFallback(lyrics, targetLanguage, title) {
+      const normalized = normalizedLines(lyrics).join("\n");
+      for (const sample of Object.values(SAMPLES)) {
+        if (targetLanguage === sample.result.meta.target_language &&
+            normalized === normalizedLines(sample.lyrics).join("\n")) {
+          const result = JSON.parse(JSON.stringify(sample.result));
+          if (title.trim()) result.meta.title = title.trim();
+          return result;
+        }
+      }
+
+      // Dynamic structural parser for arbitrary custom lyrics in Demo Mode
+      const sections = [];
+      let curName = "Verse 1";
+      let curLines = [];
+      let autoIdx = 1;
+      for (const raw of lyrics.split(/\r\n?|\n/)) {
+        const line = raw.trim();
+        const m = line.match(/^\[(.*)\]$/);
+        if (m) {
+          if (curLines.length) { sections.push({ name: curName, lines: curLines }); curLines = []; }
+          curName = m[1].trim() || curName;
+          continue;
+        }
+        if (!line) {
+          if (curLines.length) { sections.push({ name: curName, lines: curLines }); curLines = []; autoIdx++; curName = `Section ${autoIdx}`; }
+          continue;
+        }
+        curLines.push(line);
+      }
+      if (curLines.length) sections.push({ name: curName, lines: curLines });
+
+      const body = lyricLines(lyrics).join("\n");
+      const hasKo = /[\uac00-\ud7af]/.test(body);
+      const hasJa = /[\u3040-\u30ff]/.test(body);
+      const hasZh = /[\u4e00-\u9fff]/.test(body);
+      const srcLang = hasKo ? (/[A-Za-z]/.test(body) ? "Korean / English" : "Korean")
+        : hasJa ? "Japanese" : hasZh ? "Chinese" : "English";
+
+      const letters = "ABCDEF";
+      const tLines = [];
+      const rSections = [];
+      const legendMap = {};
+      const curve = [];
+      let idx = 1;
+
+      sections.forEach((sec, sIdx) => {
+        const g = letters[sIdx % letters.length];
+        const rLines = [];
+        sec.lines.forEach((line, lIdx) => {
+          tLines.push({
+            index: idx++,
+            section: sec.name,
+            original: line,
+            translated: `[Demo · ${targetLanguage} · 仅展示原文] ${line}`,
+            nuance: "切换 Live API 后可生成真实语义精译与意象注释"
+          });
+          const tokens = line.match(/[A-Za-z0-9']+|[\p{L}\p{N}_]/gu) || [line.slice(-1)];
+          const endWord = tokens[tokens.length - 1];
+          const rg = (lIdx % 2 === 0 || sec.lines.length <= 2) ? g : letters[(sIdx + 1) % letters.length];
+          legendMap[rg] = legendMap[rg] || [];
+          if (!legendMap[rg].includes(endWord)) legendMap[rg].push(endWord);
+          const syllables = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(line)
+            ? (line.match(/[\p{L}\p{N}_]/gu) || []).length
+            : (line.match(/[A-Za-z']+/g) || []).reduce(
+                (sum, word) => sum + (word.match(/[aeiouy]+/gi) || [word]).length, 0);
+          rLines.push({ text: line, end_word: endWord, rhyme_group: rg, syllables });
+        });
+        const isChorus = /chorus|副歌/i.test(sec.name);
+        curve.push({
+          section: sec.name,
+          tone: isChorus ? "情绪释放" : "叙事铺陈",
+          intensity: isChorus ? 82 : Math.min(72, 42 + sIdx * 10),
+          valence: isChorus ? 38 : (sIdx === 0 ? -10 : 15),
+          note: `共 ${sec.lines.length} 行歌词，已完成段落切分与基础韵律估算。`
+        });
+        rSections.push({
+          name: sec.name,
+          role: isChorus ? "核心高潮" : "叙事推进",
+          rhythm_note: "演示模式估算音节数",
+          lines: rLines
+        });
+      });
+
+      return {
+        meta: {
+          title: title.trim() || "自定义歌词预览",
+          source_language: srcLang,
+          target_language: targetLanguage,
+          mode: "demo",
+          model: "demo-mock-engine",
+          summary: `当前为演示模式，仅预览结构和原文。已为你自动拆解 ${sections.length} 个段落、共 ${idx - 1} 行 ${srcLang} 歌词。`
+        },
+        translation: {
+          overall_note: "没有匹配的示例译文。以下保留原文，关闭 Demo 并配置 API Key 后可进行实时翻译。",
+          lines: tLines
+        },
+        emotion: {
+          dominant_mood: "演示预览 · 待接入模型",
+          mood_arc: "已按段落结构生成基础情绪曲线预览；连接大模型后将深度解析意象与情绪转折。",
+          imagery: ["旋律切片", "段落推进", "留白呼吸"],
+          themes: ["自定义歌词", "结构预览"],
+          color_palette: [
+            { hex: "#0F172A", name: "深空灰蓝", role: "主基调" },
+            { hex: "#6366F1", name: "工作室靛", role: "核心情绪" },
+            { hex: "#06B6D4", name: "冷光青", role: "过渡层次" },
+            { hex: "#F59E0B", name: "暖调琥珀", role: "副歌提亮" }
+          ],
+          curve
+        },
+        rhyme_structure: {
+          form_summary: sections.map(s => s.name).join(" → "),
+          rhyme_scheme_pattern: rSections.map(sec => sec.lines.map(line => line.rhyme_group).join("")).join(" / "),
+          cadence_notes: "演示模式展示基础段落切分与尾词音节估算；实时模式将执行精准音标与押韵族识别。",
+          rhyme_legend: Object.entries(legendMap).map(([group, examples]) => ({ group, sound: `分组 ${group}`, examples: examples.slice(0, 5) })),
+          sections: rSections
+        },
+        inspiration: {
+          chord_progressions: [
+            { section: "Verse", progression: "Am – F – C – G", key_bpm: "C Major · 84 BPM", vibe: "通用流行叙事铺陈" },
+            { section: "Chorus", progression: "F – G – Em – Am", key_bpm: "C Major · 84 BPM", vibe: "副歌情绪开阔" }
+          ],
+          alternative_lines: [
+            { original: tLines[0]?.original || "", rewrite: "（接入实时 API 后自动生成多风格改写句）", style: "Live Mode", why: "支持 Poetic / Minimalist / Anthemic 等多种风格。" }
+          ],
+          similar_themes: [
+            { theme: "意象对比法", description: "尝试为每段指定一个核心物件和一种光线颜色。" },
+            { theme: "句长节奏错落", description: "在副歌缩短单句音节，让重音更自然落在强拍。" }
+          ],
+          creative_prompts: [
+            "试着把第一段中抽象的情绪词替换为一个具体的动作或声音细节。",
+            "将副歌第一句尾字换成开口元音，提升高音穿透力。"
+          ]
+        }
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // Rendering
+    // -----------------------------------------------------------------------
+    function renderResult(data) {
+      state.currentResult = data;
+
+      document.getElementById("resultTitle").textContent = data.meta.title;
+      document.getElementById("langPairBadge").textContent = `${data.meta.source_language} → ${data.meta.target_language}`;
+      document.getElementById("resultSummary").textContent = data.meta.summary;
+      document.getElementById("metaModelPill").textContent = `model: ${data.meta.model}`;
+      document.getElementById("metaMoodPill").textContent = data.emotion.dominant_mood;
+      document.getElementById("metaRhymePill").textContent = `韵脚: ${data.rhyme_structure.rhyme_scheme_pattern}`;
+
+      // 1. Translation
+      document.getElementById("translationNote").textContent = data.translation.overall_note;
+      const tContainer = document.getElementById("translationLines");
+      tContainer.innerHTML = data.translation.lines.map(item => `
+        <div class="p-3.5 rounded-xl border border-slate-100 dark:border-studio-border bg-slate-50/70 dark:bg-studio-bg/60 hover:border-indigo-500/30 transition-colors">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-[11px] text-slate-400">#${escapeHtml(String(item.index).padStart(2, "0"))}</span>
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-medium bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">${escapeHtml(item.section)}</span>
+            </div>
+          </div>
+          <p class="text-sm font-medium text-slate-900 dark:text-slate-100 leading-relaxed">${escapeHtml(item.original)}</p>
+          <p class="text-sm text-indigo-700 dark:text-indigo-300 mt-1 leading-relaxed">${escapeHtml(item.translated)}</p>
+          ${item.nuance ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">↳ ${escapeHtml(item.nuance)}</p>` : ""}
+        </div>
+      `).join("");
+
+      // 2. Emotion & Palette
+      document.getElementById("emotionArcText").textContent = data.emotion.mood_arc;
+      document.getElementById("imageryTags").innerHTML = data.emotion.imagery.map(t =>
+        `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-500/20">${escapeHtml(t)}</span>`
+      ).join("");
+      document.getElementById("themeTags").innerHTML = data.emotion.themes.map(t =>
+        `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">${escapeHtml(t)}</span>`
+      ).join("");
+      document.getElementById("colorPaletteGrid").innerHTML = data.emotion.color_palette.map(sw => `
+        <button type="button" data-hex="${escapeHtml(sw.hex)}" class="swatch-btn text-left p-2.5 rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-studio-bg hover:border-indigo-400 transition-colors">
+          <div class="h-12 rounded-lg mb-2 shadow-inner border border-black/10" style="background-color:${/^#[a-f0-9]{6}$/i.test(sw.hex) ? escapeHtml(sw.hex) : "transparent"}"></div>
+          <div class="text-xs font-semibold truncate">${escapeHtml(sw.name)}</div>
+          <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">${escapeHtml(sw.hex)}</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(sw.role)}</div>
+        </button>
+      `).join("");
+      document.querySelectorAll(".swatch-btn").forEach(btn => {
+        btn.addEventListener("click", () => copyText(btn.dataset.hex, `已复制色值 ${btn.dataset.hex}`));
+      });
+
+      document.getElementById("emotionSectionCards").innerHTML = data.emotion.curve.map(pt => `
+        <div class="p-4 rounded-xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">${escapeHtml(pt.section)}</span>
+            <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-studio-elevated">${escapeHtml(pt.tone)}</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-2">${escapeHtml(pt.note)}</p>
+          <div class="flex items-center gap-4 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+            <span>强度 ${escapeHtml(pt.intensity)}</span>
+            <span>效价 ${pt.valence > 0 ? "+" : ""}${escapeHtml(pt.valence)}</span>
+          </div>
+        </div>
+      `).join("");
+
+      renderEmotionChart(data.emotion.curve);
+
+      // 3. Rhyme & Structure
+      document.getElementById("formSummaryText").textContent = data.rhyme_structure.form_summary;
+      document.getElementById("rhymePatternBadge").textContent = data.rhyme_structure.rhyme_scheme_pattern;
+      document.getElementById("cadenceNotesText").textContent = data.rhyme_structure.cadence_notes;
+      document.getElementById("rhymeLegendRow").innerHTML = data.rhyme_structure.rhyme_legend.map(l => {
+        const cls = RHYME_BADGE_CLASSES[l.group] || RHYME_BADGE_CLASSES.A;
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border ${cls}">
+          <strong class="font-mono">${escapeHtml(l.group)}</strong>
+          <span>${escapeHtml(l.sound)}</span>
+          <span class="opacity-70">(${escapeHtml(l.examples.join(" · "))})</span>
+        </span>`;
+      }).join("");
+
+      document.getElementById("rhymeSectionsList").innerHTML = data.rhyme_structure.sections.map(sec => `
+        <div class="rounded-2xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-semibold">${escapeHtml(sec.name)}</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(sec.role)}</p>
+            </div>
+            <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(sec.rhythm_note)}</span>
+          </div>
+          <div class="space-y-2">
+            ${sec.lines.map(ln => {
+              const cls = RHYME_BADGE_CLASSES[ln.rhyme_group] || RHYME_BADGE_CLASSES.A;
+              return `
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-studio-bg border border-slate-100 dark:border-studio-border">
+                  <span class="text-sm leading-relaxed flex-1 min-w-[200px]">${highlightEndWord(ln.text, ln.end_word, cls)}</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-200/70 dark:bg-studio-elevated text-slate-600 dark:text-slate-300">${escapeHtml(ln.syllables)} syl</span>
+                    <span class="w-6 h-6 rounded-md text-xs font-mono font-bold border inline-flex items-center justify-center ${cls}">${escapeHtml(ln.rhyme_group)}</span>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      // 4. Inspiration
+      document.getElementById("chordList").innerHTML = data.inspiration.chord_progressions.map(ch => `
+        <div class="p-4 rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-bg space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">${escapeHtml(ch.section)}</span>
+            <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">${escapeHtml(ch.key_bpm)}</span>
+          </div>
+          <div class="text-sm font-mono font-bold tracking-tight">${escapeHtml(ch.progression)}</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(ch.vibe)}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("rewriteList").innerHTML = data.inspiration.alternative_lines.map(rw => `
+        <div class="p-4 rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-bg space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400">原句：${escapeHtml(rw.original)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">${escapeHtml(rw.style)}</span>
+          </div>
+          <p class="text-sm font-semibold text-indigo-700 dark:text-indigo-300">${escapeHtml(rw.rewrite)}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">思路：${escapeHtml(rw.why)}</p>
+        </div>
+      `).join("");
+
+      document.getElementById("similarThemesList").innerHTML = data.inspiration.similar_themes.map(st => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-studio-bg border border-slate-100 dark:border-studio-border">
+          <div class="text-sm font-semibold">${escapeHtml(st.theme)}</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${escapeHtml(st.description)}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("creativePromptsList").innerHTML = data.inspiration.creative_prompts.map(p =>
+        `<li>${escapeHtml(p)}</li>`
+      ).join("");
+    }
+
+    function highlightEndWord(line, endWord, badgeClass) {
+      if (!endWord) return escapeHtml(line);
+      const idx = line.lastIndexOf(endWord);
+      if (idx === -1) return escapeHtml(line);
+      const before = escapeHtml(line.slice(0, idx));
+      const word = escapeHtml(line.slice(idx, idx + endWord.length));
+      const after = escapeHtml(line.slice(idx + endWord.length));
+      return `${before}<span class="px-1 py-0.5 rounded font-semibold border ${badgeClass}">${word}</span>${after}`;
+    }
+
+    function renderEmotionChart(curve) {
+      const canvas = document.getElementById("emotionChart");
+      if (!canvas || typeof Chart === "undefined") return;
+      if (state.emotionChart) {
+        state.emotionChart.destroy();
+      }
+      const isDark = document.documentElement.classList.contains("dark");
+      const gridColor = isDark ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.08)";
+      const labelColor = isDark ? "#94A3B8" : "#475569";
+
+      state.emotionChart = new Chart(canvas, {
+        type: "line",
+        data: {
+          labels: curve.map(c => c.section),
+          datasets: [
+            {
+              label: "情绪强度 (Intensity)",
+              data: curve.map(c => c.intensity),
+              borderColor: "#6366F1",
+              backgroundColor: "rgba(99, 102, 241, 0.16)",
+              fill: true,
+              tension: 0.38,
+              borderWidth: 2.5,
+              pointRadius: 4,
+              pointBackgroundColor: "#6366F1",
+            },
+            {
+              label: "情绪效价 (Valence)",
+              data: curve.map(c => c.valence),
+              borderColor: "#F43F5E",
+              backgroundColor: "rgba(244, 63, 94, 0.10)",
+              fill: false,
+              tension: 0.38,
+              borderWidth: 2,
+              borderDash: [5, 4],
+              pointRadius: 4,
+              pointBackgroundColor: "#F43F5E",
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: {
+              labels: { color: labelColor, font: { size: 12 } }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: labelColor },
+              grid: { color: gridColor }
+            },
+            y: {
+              min: -100,
+              max: 100,
+              ticks: { color: labelColor },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Analyze Flow (Demo / FastAPI /api/analyze / Direct HTTPS OpenAI-compat)
+    // -----------------------------------------------------------------------
+    async function runAnalyze() {
+      const lyrics = document.getElementById("lyricsInput").value.trim();
+      const targetLanguage = document.getElementById("targetLangSelect").value;
+      const title = document.getElementById("songTitleInput").value.trim();
+
+      if (Array.from(lyrics).length < 4 || !lyricLines(lyrics).length) {
+        showToast("请先输入或载入一段歌词");
+        return;
+      }
+
+      if (Array.from(lyrics).length > 12000 || Array.from(title).length > 120) {
+        showToast("歌词最多 12000 个字符，歌名最多 120 个字符");
+        return;
+      }
+
+      const btn = document.getElementById("analyzeBtn");
+      if (btn.disabled) return;
+      const icon = document.getElementById("analyzeIcon");
+      const spinner = document.getElementById("analyzeSpinner");
+      const btnText = document.getElementById("analyzeBtnText");
+
+      btn.disabled = true;
+      icon.classList.add("hidden");
+      spinner.classList.remove("hidden");
+      btnText.textContent = "解析中...";
+
+      try {
+        if (state.demoMode) {
+          const result = buildClientDemoFallback(lyrics, targetLanguage, title);
+          renderResult(result);
+          showToast("Demo 解析完成");
+          return;
+        }
+
+        // Prefer FastAPI backend when served from an HTTP app server
+        if (["http:", "https:"].includes(location.protocol)) {
+          const resp = await fetch("/api/analyze", {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(110000),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lyrics,
+              target_language: targetLanguage,
+              title,
+              demo: false,
+              config: {
+                api_key: state.apiKey || null,
+                base_url: state.baseUrl || null,
+                model: state.model || null
+              }
+            })
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            showToast(typeof err.detail === "string" ? err.detail : "解析失败，请检查服务状态");
+            return;
+          }
+          const data = await resp.json();
+          renderResult(data);
+          updateModeUI(data.meta.mode === "demo");
+          showToast(data.meta.mode === "live" ? "实时模型解析完成" : "未检测到密钥，已返回 Demo 结果");
+          return;
+        }
+
+        // Standalone preview fallback: direct HTTPS OpenAI-compatible call if configured
+        if (location.protocol === "file:" && state.apiKey) {
+          if (!/^https:\/\//i.test(state.baseUrl) || /[@?#\\]/.test(state.baseUrl)) {
+            showToast("本地预览仅支持不带凭证或查询参数的 HTTPS 地址");
+            return;
+          }
+          const endpoint = state.baseUrl.replace(/\/+$/, "") + "/chat/completions";
+          const resp = await fetch(endpoint, {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(110000),
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${state.apiKey}`
+            },
+            body: JSON.stringify({
+              model: state.model || PRESETS.openai.model,
+              temperature: 0.4,
+              messages: [
+                { role: "system", content: "Return ONLY valid JSON matching LyricLens schema (meta, translation, emotion, rhyme_structure, inspiration)." },
+                { role: "user", content: `Title: ${title || "Untitled"}\nTarget Language: ${targetLanguage}\n\n${lyrics}` }
+              ]
+            })
+          });
+          if (!resp.ok) throw new Error(`API HTTP ${resp.status}`);
+          const payload = await resp.json();
+          const raw = (payload.choices?.[0]?.message?.content || "").replace(/^```(?:json)?\s*|\s*```$/g, "");
+          const parsed = JSON.parse(raw);
+          const expected = lyricLines(lyrics);
+          const lines = parsed.translation.lines;
+          const rhymes = parsed.rhyme_structure.sections.flatMap(sec => sec.lines);
+          if (lines.length !== expected.length || rhymes.length !== expected.length ||
+              expected.some((line, i) => lines[i].index !== i + 1 ||
+                lines[i].original !== line || rhymes[i].text !== line)) {
+            showToast("模型返回的歌词行数、原文或顺序有误");
+            return;
+          }
+          parsed.meta.mode = "live";
+          parsed.meta.target_language = targetLanguage;
+          parsed.meta.model = state.model || PRESETS.openai.model;
+          renderResult(parsed);
+          showToast("实时 API 解析完成");
+          return;
+        }
+
+        // Graceful fallback when running standalone without a live HTTPS endpoint
+        const fallback = buildClientDemoFallback(lyrics, targetLanguage, title);
+        renderResult(fallback);
+        updateModeUI(true);
+        showToast("预览环境无后端，已使用内置 Demo 引擎");
+      } catch (err) {
+        showToast(err.name === "TimeoutError" ? "请求超时，请稍后再试" : "解析失败，请检查网络、服务地址和返回格式");
+      } finally {
+        btn.disabled = false;
+        icon.classList.remove("hidden");
+        spinner.classList.add("hidden");
+        btnText.textContent = "开始解析歌词";
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // UI Events & Init
+    // -----------------------------------------------------------------------
+    function setDrawerOpen(open) {
+      const backdrop = document.getElementById("drawerBackdrop");
+      const drawer = document.getElementById("settingsDrawer");
+      if (open) {
+        backdrop.classList.remove("hidden");
+        requestAnimationFrame(() => {
+          backdrop.classList.remove("opacity-0");
+          drawer.classList.remove("translate-x-full");
+        });
+      } else {
+        backdrop.classList.add("opacity-0");
+        drawer.classList.add("translate-x-full");
+        setTimeout(() => backdrop.classList.add("hidden"), 200);
+      }
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.dataset.active = btn.dataset.tab === tabName ? "true" : "false";
+      });
+      document.querySelectorAll(".tab-panel").forEach(panel => {
+        panel.classList.toggle("hidden", panel.id !== `panel-${tabName}`);
+      });
+      if (tabName === "emotion" && state.currentResult) {
+        renderEmotionChart(state.currentResult.emotion.curve);
+      }
+    }
+
+    function loadSample(key) {
+      const s = SAMPLES[key];
+      if (!s) return;
+      document.getElementById("songTitleInput").value = s.result.meta.title;
+      document.getElementById("targetLangSelect").value = s.result.meta.target_language;
+      document.getElementById("lyricsInput").value = s.lyrics;
+      updateLineCount();
+      renderResult(JSON.parse(JSON.stringify(s.result)));
+    }
+
+    // Bind listeners
+    document.getElementById("lyricsInput").addEventListener("input", updateLineCount);
+    document.getElementById("clearLyricsBtn").addEventListener("click", () => {
+      document.getElementById("lyricsInput").value = "";
+      document.getElementById("songTitleInput").value = "";
+      updateLineCount();
+    });
+    document.querySelectorAll(".sample-btn").forEach(btn => {
+      btn.addEventListener("click", () => loadSample(btn.dataset.sample));
+    });
+    document.getElementById("analyzeBtn").addEventListener("click", runAnalyze);
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const html = document.documentElement;
+      html.classList.toggle("dark");
+      try {
+        localStorage.setItem("lyriclens_theme", html.classList.contains("dark") ? "dark" : "light");
+      } catch {}
+      if (state.currentResult) renderEmotionChart(state.currentResult.emotion.curve);
+    });
+
+    document.getElementById("openSettingsBtn").addEventListener("click", () => setDrawerOpen(true));
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => setDrawerOpen(false));
+    document.getElementById("drawerBackdrop").addEventListener("click", () => setDrawerOpen(false));
+
+    function clearKeyForNewAddress() {
+      const input = document.getElementById("apiKeyInput");
+      if (input.value) {
+        input.value = "";
+        showToast("地址已更改，请重新填写对应密钥");
+      }
+    }
+    document.getElementById("baseUrlInput").addEventListener("input", clearKeyForNewAddress);
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        if (document.getElementById("baseUrlInput").value !== p.url) clearKeyForNewAddress();
+        document.getElementById("baseUrlInput").value = p.url;
+        document.getElementById("modelInput").value = p.model;
+      });
+    });
+
+    document.getElementById("toggleKeyVisBtn").addEventListener("click", () => {
+      const input = document.getElementById("apiKeyInput");
+      const btn = document.getElementById("toggleKeyVisBtn");
+      if (input.type === "password") {
+        input.type = "text";
+        btn.textContent = "隐藏";
+      } else {
+        input.type = "password";
+        btn.textContent = "显示";
+      }
+    });
+
+    document.getElementById("clearApiConfigBtn").addEventListener("click", () => {
+      state.apiKey = "";
+      document.getElementById("apiKeyInput").value = "";
+      showToast("已清除内存中的 API Key");
+    });
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      state.demoMode = document.getElementById("demoModeToggle").checked;
+      state.baseUrl = document.getElementById("baseUrlInput").value.trim();
+      state.model = document.getElementById("modelInput").value.trim();
+      state.apiKey = document.getElementById("apiKeyInput").value.trim();
+      updateModeUI();
+      setDrawerOpen(false);
+      showToast(state.demoMode ? "已切换至 Demo 模式" : "已保存实时 API 配置（仅内存）");
+    });
+
+    document.getElementById("copyTranslationBtn").addEventListener("click", () => {
+      if (!state.currentResult) return;
+      const txt = state.currentResult.translation.lines
+        .map(l => `${l.original}\n${l.translated}`)
+        .join("\n\n");
+      copyText(txt, "已复制双语对照歌词");
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      if (!state.currentResult) return;
+      copyText(JSON.stringify(state.currentResult, null, 2), "已复制完整分析 JSON");
+    });
+
+    // Restore theme preference safely
+    try {
+      const savedTheme = localStorage.getItem("lyriclens_theme");
+      if (savedTheme === "light") document.documentElement.classList.remove("dark");
+    } catch {}
+
+    // Initial boot
+    updateModeUI();
+    loadSample("neon");
+  </script>
+</body>
+</html>

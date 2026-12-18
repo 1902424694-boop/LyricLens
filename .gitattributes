@@ -1,0 +1,4 @@
+* text=auto
+Dockerfile text eol=lf
+static/assets/chart.umd.js text eol=lf linguist-vendored
+static/assets/studio.css text eol=lf linguist-generated
