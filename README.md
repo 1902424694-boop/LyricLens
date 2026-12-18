@@ -131,6 +131,10 @@ macOS / Linux 激活虚拟环境后，把上述命令中的 `.\.venv\Scripts\pyt
 
 在 Windows 上使用 [Docker Desktop 和 WSL 2](https://docs.docker.com/desktop/setup/install/windows-install/)，选择 Linux 容器。Linux 用户可以使用 Docker Engine 和 Compose 插件。先运行 `docker version`，确认输出包含 Server，再用 `docker compose version` 确认 Compose 可用。
 
+**Windows 双击启动**。打开 Docker Desktop，等待引擎就绪。完整解压项目后，双击 [start-docker.cmd](start-docker.cmd)，在浏览器中打开脚本显示的地址。关闭命令行窗口后服务会继续运行。双击 [stop-docker.cmd](stop-docker.cmd) 可停止服务。
+
+启动脚本会优先导入同一目录中的 `lyriclens-linux-amd64.tar.gz`。只使用来源可信的镜像。找不到这个文件时，脚本会从源码构建。修改代码后，请移走旧镜像文件或直接使用下面的构建命令，否则再次双击会重新加载旧版本。
+
 在包含 [compose.yaml](compose.yaml) 的项目根目录运行下列命令。首次构建会下载 Python 基础镜像和依赖，Demo 无需创建 `.env`。
 
 ```bash

@@ -36,5 +36,6 @@ Thumbs.db
 .coverage.*
 htmlcov/
 node_modules/
+lyriclens-linux-amd64.tar.gz
 dist/
 build/
