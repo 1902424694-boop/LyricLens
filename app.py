@@ -522,7 +522,7 @@ async def health_check() -> dict[str, Any]:
 async def analyze_lyrics(payload: AnalyzeRequest) -> LyricAnalysisResult:
     cfg = payload.config or ApiConfigOverride()
     user_key = cfg.api_key.get_secret_value() if cfg.api_key else ""
-    if payload.demo or not (user_key or DEFAULT_API_KEY):
+    if payload.demo or (not (user_key or DEFAULT_API_KEY) and not (cfg.base_url and cfg.base_url.rstrip("/") != DEFAULT_BASE_URL.rstrip("/"))):
         return build_demo_analysis(payload.lyrics, payload.target_language, payload.title)
 
     # Never use a request-supplied destination with the server credential.
